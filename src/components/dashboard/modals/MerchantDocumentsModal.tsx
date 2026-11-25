@@ -60,6 +60,7 @@ export default function MerchantDocumentsModal({
   if (!open || !merchant) return null;
 
   const docs = merchant.documents || [];
+  const isVerified = merchant.status === "verified";
   const activePrices = (merchant.prices || []).filter(
     (price) => price.pricePerUnit > 0 && !merchant.disabledServices?.includes(price.serviceType),
   );
@@ -157,8 +158,9 @@ export default function MerchantDocumentsModal({
       <ModalBase open={open} onClose={onClose} width={540} z={100}>
         <div className="px-6 pt-6 pb-5">
           <h3 className="text-[24px] font-semibold text-gray-900 text-center">
-            Documents
+            Business images and documents
           </h3>
+          {isVerified && <p className="mt-2 text-center text-sm text-gray-600">Merchant edits are live immediately. Use Profile updates to reject a change.</p>}
 
           <div className="mt-4 flex items-center justify-center gap-8 text-[14px]">
             <div className="flex items-center gap-2 text-blue-900">
@@ -217,7 +219,7 @@ export default function MerchantDocumentsModal({
               <div key={doc?.id || label} className="border-b pb-4">
                 <div className="font-semibold text-gray-900">{label}</div>
                 <div className="mt-2 text-sm text-gray-600">
-                  {doc ? reviewed[doc.id] || doc.status : "Missing"}
+                  {doc ? isVerified && doc.status === "APPROVED" ? "Live" : reviewed[doc.id] || doc.status : "Missing"}
                 </div>
                 {doc ? (
                   <>

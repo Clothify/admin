@@ -16,6 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { apiFetch, formatDate, formatTime } from "@/lib/api";
+import { useDashboardPermissions } from "../DashboardState";
 
 type Audience = "users" | "merchants" | "riders";
 type TicketStatus = "OPEN" | "IN_REVIEW" | "RESOLVED" | "CLOSED";
@@ -294,6 +295,7 @@ function Composer({
 }
 
 export default function SupportTab() {
+  const canManage = useDashboardPermissions().includes("support.manage");
   const [audience, setAudience] = React.useState<Audience>("users");
   const [query, setQuery] = React.useState("");
   const [conversations, setConversations] = React.useState<Conversation[]>([]);
@@ -414,7 +416,7 @@ export default function SupportTab() {
   };
 
   const updateStatus = async (status: TicketStatus) => {
-    if (!activeId) return;
+    if (!activeId || !canManage || status === detail?.status) return;
     setUpdatingStatus(true);
     try {
       await apiFetch(`/admin/support/tickets/${activeId}/status`, {
@@ -508,7 +510,7 @@ export default function SupportTab() {
                   </p>
                 </div>
                 <div className="relative shrink-0">
-                  <select value={(detail?.status || "OPEN") as TicketStatus} onChange={(event) => void updateStatus(event.target.value as TicketStatus)} disabled={updatingStatus} aria-label="Conversation status" className="h-9 appearance-none rounded-lg border border-slate-200 bg-white py-1 pl-3 pr-8 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-50 focus:border-[#0B1E5B] disabled:opacity-60">
+                  <select value={(detail?.status || "OPEN") as TicketStatus} onChange={(event) => void updateStatus(event.target.value as TicketStatus)} disabled={updatingStatus || !canManage || !detail} aria-label="Conversation status" className="h-9 appearance-none rounded-lg border border-slate-200 bg-white py-1 pl-3 pr-8 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-50 focus:border-[#0B1E5B] disabled:opacity-60">
                     {(Object.keys(statusLabels) as TicketStatus[]).map((status) => (
                       <option key={status} value={status}>{statusLabels[status]}</option>
                     ))}
@@ -527,7 +529,7 @@ export default function SupportTab() {
                 </div>
               </div>
 
-              <Composer disabled={!activeId || ["RESOLVED", "CLOSED"].includes(detail?.status)} onSend={sendReply} />
+              <Composer disabled={!canManage || !activeId || ["RESOLVED", "CLOSED"].includes(detail?.status)} onSend={sendReply} />
             </>
           ) : (
             <div className="grid h-full place-items-center p-8 text-center">

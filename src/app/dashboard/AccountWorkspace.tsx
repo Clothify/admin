@@ -102,6 +102,36 @@ const label = (value?: string | null) => value ? value.toLowerCase().replaceAll(
 const location = (address?: Location | null) => [address?.address, address?.city, address?.state].filter(Boolean).join(", ");
 const contact = (person: ReferralContact) => person.userProfile?.fullName || person.email || person.phone || "User";
 const publicDocumentUrl = (value: string) => /^https:\/\//i.test(value) ? value : undefined;
+const merchantImageTypes: Record<string, string> = {
+  MERCHANT_BUSINESS_LOGO: "Business logo", MERCHANT_COVER_IMAGE: "Cover photo",
+  MERCHANT_STOREFRONT: "Storefront", MERCHANT_INTERIOR: "Interior",
+  MERCHANT_EQUIPMENT: "Equipment", MERCHANT_FINISHED_LAUNDRY: "Finished laundry",
+  MERCHANT_STORE_IMAGE: "Store photo",
+};
+
+function MerchantDocuments({ documents, verified }: { documents: MerchantDocument[]; verified: boolean }) {
+  const images = documents.filter(document => merchantImageTypes[document.type]);
+  const files = documents.filter(document => !merchantImageTypes[document.type]);
+  return <div className="space-y-6">
+    <div>
+      <h3 className="text-sm font-semibold text-slate-900">Business images</h3>
+      {images.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{images.map(document => {
+        const url = publicDocumentUrl(document.url);
+        return <div key={document.id} className="overflow-hidden rounded-lg border border-slate-200">
+          {url ? <a href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt={merchantImageTypes[document.type]} className="h-40 w-full bg-slate-50 object-cover" /></a> : <div className="grid h-40 place-items-center bg-slate-50 text-sm text-slate-500">Image unavailable</div>}
+          <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span className="font-medium text-slate-900">{merchantImageTypes[document.type]}</span><span className="text-xs text-slate-600">{verified && document.status === "APPROVED" ? "Live" : label(document.status)}</span></div>
+        </div>;
+      })}</div> : <p className="mt-2 text-sm text-slate-600">No business images submitted.</p>}
+    </div>
+    <div><h3 className="text-sm font-semibold text-slate-900">Business documents</h3>
+      <Records empty="No business documents submitted." rows={files.map(document => ({
+        id: document.id, primary: label(document.type),
+        detail: [verified && document.status === "APPROVED" ? "Live" : label(document.status), formatDate(document.createdAt), document.metadata?.reviewReason].filter(Boolean).join(" · "),
+        trailing: publicDocumentUrl(document.url) && <a href={document.url} rel="noopener noreferrer" target="_blank" className="inline-flex items-center gap-1 text-[#0B1E53] underline">View <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /></a>,
+      }))} />
+    </div>
+  </div>;
+}
 
 function FieldList({ items }: { items: [string, ReactNode][] }) {
   return (
@@ -374,14 +404,14 @@ function PartnerSections({ profile, id, canReview, canViewOrders }: {
         ]} />
       </ProfileSection>
       <ProfileSection id="documents" title="Documents">
-        <Records empty="No documents submitted." rows={account.documents.map(document => {
+        {profile.directory === "merchants" ? <MerchantDocuments documents={account.documents} verified={account.status === "VERIFIED"} /> : <Records empty="No documents submitted." rows={account.documents.map(document => {
           const url = publicDocumentUrl(document.url);
           return {
             id: document.id, primary: label(document.type),
             detail: [label(document.status), formatDate(document.createdAt), document.metadata?.reviewReason].filter(Boolean).join(" · "),
             trailing: url && <a href={url} rel="noopener noreferrer" target="_blank" className="inline-flex items-center gap-1 text-[#0B1E53] underline">View <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /></a>,
           };
-        })} />
+        })} />}
       </ProfileSection>
       {profile.directory === "merchants" && (
         <>
