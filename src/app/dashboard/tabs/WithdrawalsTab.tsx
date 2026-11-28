@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronLeft, ChevronRight, Eye, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ExternalLink, Eye, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { ApiError, formatDate, formatNaira, formatTime, toUserError } from "@/lib/api";
 import CopyableCell from "@/components/dashboard/tables/CopyableCell";
 import { TableLoadingState } from "@/components/dashboard/ui/LoadingState";
@@ -133,12 +133,25 @@ export default function WithdrawalsTab({ permissions = [] }: { permissions?: str
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">Finance operations</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Withdrawals</h1><p className="mt-1 text-sm text-slate-500">Review merchant and rider payouts with a complete transfer trail.</p></div>
-        <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="https://dashboard.paystack.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-12 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            aria-label="Open Paystack dashboard in a new tab to review transfers"
+          >
+            Open Paystack <ExternalLink className="h-4 w-4" />
+          </a>
+          <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2">
           <select aria-label="Filter by owner type" value={owner} onChange={(e) => { setOwner(e.target.value); setPage(1); }} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"><option value="">All owners</option><option value="MERCHANT">Merchants</option><option value="RIDER">Riders</option></select>
           <select aria-label="Filter by withdrawal status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"><option value="">All statuses</option>{Object.keys(statusStyles).map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select>
           <button onClick={() => setVersion((v) => v + 1)} className="grid h-10 w-10 place-items-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200" aria-label="Refresh withdrawals"><RefreshCw className="h-4 w-4" /></button>
+          </div>
         </div>
       </div>
+
+      <p className="text-xs text-slate-500">In Paystack, open Transfers and search using the reference shown in a withdrawal’s Details. Switch to the older dashboard if Transfers is absent, and check the matching Live or Test mode before reconciling a payout.</p>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}{items.length > 0 ? " Showing last loaded records until refreshed." : ""}</div>}
 
