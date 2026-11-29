@@ -15,6 +15,15 @@ const imageSlots = [
   ["MERCHANT_FINISHED_LAUNDRY", "Finished Laundry"],
 ] as const;
 
+const serviceLabels: Record<string, string> = {
+  WASH: "Wash",
+  IRON: "Iron",
+  WASH_AND_IRON: "Wash and iron",
+  STEAM_WASH: "Steam wash",
+  STARCH: "Starch",
+  SHOE_CLEANING: "Shoe cleaning",
+};
+
 export default function MerchantDocumentsModal({
   open,
   onClose,
@@ -51,6 +60,20 @@ export default function MerchantDocumentsModal({
   if (!open || !merchant) return null;
 
   const docs = merchant.documents || [];
+  const activePrices = (merchant.prices || []).filter(
+    (price) => price.pricePerUnit > 0 && !merchant.disabledServices?.includes(price.serviceType),
+  );
+  const hasShoes = activePrices.some(
+    (price) => price.serviceType === "SHOE_CLEANING" && price.clothType?.displayName === "Shoes",
+  );
+  const hasClothes = activePrices.some((price) => price.clothType?.displayName !== "Shoes");
+  const services = [...new Set(activePrices.map((price) => price.serviceType))]
+    .filter((service) => service !== "SHOE_CLEANING" || hasShoes)
+    .map((service) => serviceLabels[service] || service.replaceAll("_", " ").toLowerCase());
+  const careTier = merchant.category === "PREMIUM" || merchant.category === "EXCLUSIVE"
+    ? "Premium"
+    : "Basic";
+  const exclusive = merchant.isExclusiveCapable || merchant.category === "EXCLUSIVE";
   const primaryDoc = docs.find((d) => d.type === "MERCHANT_CAC");
   const named = imageSlots.some(([type]) =>
     docs.some((doc) => doc.type === type),
@@ -153,14 +176,26 @@ export default function MerchantDocumentsModal({
             </a>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 rounded-xl border border-gray-200 overflow-hidden">
-            <div className="px-4 py-3 text-center text-gray-500 bg-gray-50">
-              Service Requesting
-            </div>
-            <div className="px-4 py-3 text-center font-medium text-gray-900">
-              {merchant.serviceTier ?? "Merchant"}
-            </div>
-          </div>
+          {!loading && merchant.prices && (
+            <dl className="mt-5 space-y-2 border-y border-gray-200 py-3 text-sm">
+              <div className="grid grid-cols-[90px_1fr] gap-3">
+                <dt className="text-gray-500">Care</dt>
+                <dd className="font-medium text-[#0B1E5B]">{careTier}{exclusive ? " · Exclusive" : ""}</dd>
+              </div>
+              <div className="grid grid-cols-[90px_1fr] gap-3">
+                <dt className="text-gray-500">Items</dt>
+                <dd>{[hasClothes && "Clothes", hasShoes && "Shoes"].filter(Boolean).join(" and ") || "No priced items"}</dd>
+              </div>
+              <div className="grid grid-cols-[90px_1fr] gap-3">
+                <dt className="text-gray-500">Services</dt>
+                <dd>{services.join(", ") || "None offered"}</dd>
+              </div>
+              <div className="grid grid-cols-[90px_1fr] gap-3">
+                <dt className="text-gray-500">Speed</dt>
+                <dd>{merchant.offersSuperExpress && hasClothes ? "Super Express available" : "Standard and Express"}</dd>
+              </div>
+            </dl>
+          )}
 
           {loading ? <p className="mt-5 text-sm text-gray-600">Loading documents…</p> : null}
           {loadError ? <p role="alert" className="mt-5 text-sm text-red-700">{loadError}</p> : null}

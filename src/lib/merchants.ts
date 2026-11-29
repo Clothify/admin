@@ -20,6 +20,11 @@ export type Merchant = {
   address: string;
   lastLoginDate: string;
   serviceTier: "Basic" | "Standard" | "Premium" | "Exclusive" | string;
+  category?: string | null;
+  isExclusiveCapable?: boolean;
+  offersSuperExpress?: boolean;
+  disabledServices?: string[];
+  prices?: Array<{ serviceType: string; pricePerUnit: number; clothType?: { displayName?: string; section?: string } }>;
   status: MerchantStatus;
   onboardingSubmittedAt?: string | null;
   city?: string;
@@ -67,7 +72,12 @@ export function mapBackendMerchant(m: any): Merchant {
     email: m.businessEmail || m.email || m.account?.email || "-",
     address: [m.address, m.city, m.state].filter(Boolean).join(", ") || "-",
     lastLoginDate: formatDate(m.account?.lastLoginAt || m.lastLoginAt || m.updatedAt),
-    serviceTier: serviceTier(m.planCategory || m.serviceTier),
+    serviceTier: serviceTier(m.category || m.planCategory || m.serviceTier),
+    category: m.category,
+    isExclusiveCapable: m.isExclusiveCapable,
+    offersSuperExpress: m.offersSuperExpress,
+    disabledServices: m.disabledServices,
+    prices: m.prices,
     status: fromBackendStatus(m.status),
     onboardingSubmittedAt: m.onboardingSubmittedAt,
     city: m.city || m.state,
