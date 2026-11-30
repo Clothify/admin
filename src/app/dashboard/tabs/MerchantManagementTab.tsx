@@ -9,6 +9,7 @@ import {
   Filter,
   MoreHorizontal,
   Search as SearchIcon,
+  ShieldCheck,
 } from "lucide-react";
 
 import Pagination from "@/components/dashboard/tables/Pagination";
@@ -140,9 +141,13 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
   const [docsOpen, setDocsOpen] = React.useState(false);
   const [docsLoading, setDocsLoading] = React.useState(false);
   const [docsError, setDocsError] = React.useState<string | null>(null);
+  const [docsActionError, setDocsActionError] = React.useState<string | null>(null);
   const [current, setCurrent] = React.useState<Merchant | null>(null);
+  const docsRequest = React.useRef(0);
 
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [actionBusy, setActionBusy] = React.useState(false);
+  const actionLock = React.useRef(false);
   const [confirmKind, setConfirmKind] =
     React.useState<"suspend" | "activate" | "approve" | "reject">("suspend");
 
@@ -172,12 +177,17 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
       .then(([list, nextCounts]) => {
         if (!alive) return;
         if (list.status === "fulfilled") { setItems(list.value.items); setTotal(list.value.total); setTotalPages(list.value.totalPages); setSafePage(list.value.page); }
+        else { setItems([]); setTotal(0); setTotalPages(1); setSafePage(1); }
         if (nextCounts.status === "fulfilled") setCounts(nextCounts.value);
         const failure = [list, nextCounts].find((result) => result.status === "rejected");
         if (failure && failure.status === "rejected") setError(toUserError(failure.reason, "Some merchant data is unavailable. Refresh to try again."));
       })
       .catch((err) => {
         if (!alive) return;
+        setItems([]);
+        setTotal(0);
+        setTotalPages(1);
+        setSafePage(1);
         setError(toUserError(err, "Unable to load merchants"));
       })
       .finally(() => {
@@ -203,6 +213,7 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
 
   /* ---------- helpers ---------- */
   const openConfirm = (kind: typeof confirmKind, m?: Merchant | null) => {
+    setDocsActionError(null);
     if (m) {
       setCurrent(m);
       setSelected([]);
@@ -219,23 +230,28 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
   };
 
   const openDocuments = async (m: Merchant) => {
+    const request = ++docsRequest.current;
     setCurrent(m);
     setDocsOpen(true);
     setDocsLoading(true);
     setDocsError(null);
+    setDocsActionError(null);
     try {
       const detailed = await fetchMerchantDetail(m.id);
-      setCurrent(current => current?.id === m.id ? detailed : current);
+      if (request === docsRequest.current) setCurrent(current => current?.id === m.id ? detailed : current);
     } catch (err) {
-      setDocsError(toUserError(err, "Could not load the merchant documents. Try again."));
+      if (request === docsRequest.current) setDocsError(toUserError(err, "Could not load the merchant documents. Try again."));
     } finally {
-      setDocsLoading(false);
+      if (request === docsRequest.current) setDocsLoading(false);
     }
   };
 
   const applyStatus = async (reason?: string) => {
+    if (actionLock.current) return;
     const ids = selected.length ? selected : current ? [current.id] : [];
     if (!ids.length) return;
+    actionLock.current = true;
+    setActionBusy(true);
     const next: MerchantStatus =
       confirmKind === "approve" ? "verified" :
       confirmKind === "reject" ? "rejected" :
@@ -246,8 +262,13 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
       afterConfirmCloseAll();
       setVersion((v) => v + 1);
     } catch (err: any) {
-      setError(toUserError(err, "Unable to update merchant"));
+      const message = toUserError(err, "Unable to update merchant");
+      if (docsOpen) setDocsActionError(message);
+      else setError(message);
       setConfirmOpen(false);
+    } finally {
+      actionLock.current = false;
+      setActionBusy(false);
     }
   };
 
@@ -266,6 +287,12 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
         <Tabs active={tab} onChange={(tab) => { setSelected([]); updateDirectory({ tab, page: 1 }); }} counts={counts} />
       </div>
 
+      {tab === "pending" && <div className="mb-4 flex flex-wrap items-start gap-3 rounded-2xl border border-[#D8E2F4] bg-[#EDF3FF] p-4 sm:p-5">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-[#071D59]"><ShieldCheck className="h-5 w-5" aria-hidden="true" /></span>
+        <div className="min-w-0 flex-1"><h2 className="font-semibold text-[#071D59]">Merchant approvals</h2><p className="mt-1 text-sm text-[#475467]">Review the submitted business files, then approve or reject each merchant.</p></div>
+        <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#071D59]">{loading ? "Loading…" : `${counts.pending} pending`}</span>
+      </div>}
+
       {/* Search row with filter + icon-only bulk actions */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-[520px] flex-1 basis-[280px]">
@@ -273,7 +300,7 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
           <input
             value={search}
             onChange={(e) => updateDirectory({ search: e.target.value, page: 1 })}
-            placeholder="Search by email, Name or number of branch"
+            placeholder="Search business name, email or phone"
             aria-label="Search merchants"
             className="h-[46px] w-full rounded-md border border-gray-200 bg-white pl-9 pr-12 text-sm placeholder:text-gray-400 focus:ring-1 focus:ring-slate-400"
           />
@@ -305,13 +332,13 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
           </div> */}
         </div>
 
-        {error && <div className="px-6 py-3 text-sm text-red-600">{error}</div>}
-        {loading && <TableLoadingState rows={6} columns={7} label="Loading merchants" />}
+        {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm text-red-700"><span>{error}</span><button type="button" onClick={() => setVersion((value) => value + 1)} className="font-semibold text-[#071D59] underline">Retry</button></div>}
+        {loading && <TableLoadingState rows={6} columns={8} label="Loading merchants" />}
 
         {/* Table */}
         {!loading && <div className="overflow-x-auto overscroll-x-contain" tabIndex={0} aria-label="Merchants table, horizontally scrollable">
           <table className="w-full min-w-[980px] table-fixed divide-y divide-gray-200">
-            <colgroup><col className="w-12"/><col className="w-[15%]"/><col className="w-[14%]"/><col className="w-[18%]"/><col className="w-[22%]"/><col className="w-[15%]"/><col className="w-[10%]"/><col className="w-24"/></colgroup>
+            <colgroup><col className="w-12"/><col className="w-[15%]"/><col className="w-[14%]"/><col className="w-[18%]"/><col className="w-[22%]"/><col className="w-[15%]"/><col className="w-[10%]"/><col className={tab === "pending" || tab === "rejected" ? "w-40" : "w-24"}/></colgroup>
             <thead className="bg-gray-50">
               <tr>
                 <th className="sticky left-0 z-20 bg-gray-50 px-3 py-2.5">
@@ -383,6 +410,7 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
 
                   <td className="sticky right-0 z-10 bg-white px-3 py-3 text-sm group-hover/row:bg-gray-50" data-stop>
                     <div className="flex items-center justify-end gap-1">
+                    {(tab === "pending" || tab === "rejected") && <button type="button" onClick={() => void openDocuments(m)} aria-label={`${canReview ? "Review" : "View files for"} ${m.businessName}`} className="min-h-9 rounded-lg bg-[#071D59] px-3 text-xs font-semibold text-white hover:bg-[#102C7A]">{canReview ? "Review" : "View files"}</button>}
                     <AccountProfileLink directory="merchants" id={m.id} name={m.businessName} />
                     <button
                       type="button"
@@ -404,7 +432,7 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-gray-200 px-4 py-3">
           <span className="text-sm text-gray-500">
-            Showing {(safePage - 1) * perPage + 1} to{" "}
+            Showing {total === 0 ? 0 : (safePage - 1) * perPage + 1} to{" "}
             {Math.min(safePage * perPage, total)} of {total} entries
           </span>
           <Pagination page={safePage} totalPages={totalPages} onChange={(page) => updateDirectory({ page })} />
@@ -453,12 +481,14 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
       {/* Docs modal (Pending/Rejected) */}
       <MerchantDocumentsModal
         open={docsOpen && !!current}
-        onClose={() => setDocsOpen(false)}
+        onClose={() => { if (confirmOpen) return; docsRequest.current += 1; setDocsOpen(false); }}
         merchant={current ?? undefined}
         canReview={canReview}
         canApprove={canManage && canReview}
         loading={docsLoading}
         loadError={docsError}
+        actionError={docsActionError}
+        onRetry={() => { if (current) void openDocuments(current); }}
         onApprove={() => openConfirm("approve", current!)}
         onReject={() => openConfirm("reject", current!)}
       />
@@ -467,6 +497,7 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
       <ConfirmMerchantActionModal
         open={confirmOpen}
         kind={confirmKind}
+        busy={actionBusy}
         count={selected.length || 1}
         requireRejectReason
         onCancel={() => setConfirmOpen(false)}
