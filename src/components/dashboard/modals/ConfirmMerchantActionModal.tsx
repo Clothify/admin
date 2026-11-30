@@ -10,15 +10,21 @@ const COPY: Record<"suspend"|"activate"|"approve"|"reject", {title:string; body:
 };
 
 export default function ConfirmMerchantActionModal({
-  open, kind, count = 1, onCancel, onConfirm,
+  open, kind, count = 1, requireRejectReason = false, onCancel, onConfirm,
 }: {
   open: boolean;
   kind: "suspend" | "activate" | "approve" | "reject";
   count?: number;                // supports bulk too
+  requireRejectReason?: boolean;
   onCancel: () => void;
-  onConfirm: () => void;         // parent will close both modals after this
+  onConfirm: (reason?: string) => void;
 }) {
   const c = COPY[kind];
+  const [reason, setReason] = React.useState("");
+  React.useEffect(() => {
+    if (open) setReason("");
+  }, [open, kind]);
+  const needsReason = kind === "reject" && requireRejectReason;
   return (
     <ModalBase open={open} onClose={onCancel} width={600} z={160}>
       <div className="px-8 pt-6 pb-5">
@@ -30,13 +36,27 @@ export default function ConfirmMerchantActionModal({
         )}
         <p className="mt-4 text-gray-600 leading-7">{c.body}</p>
 
+        {needsReason && (
+          <label className="mt-4 block text-sm text-gray-700">
+            Reason sent to the merchant
+            <textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              rows={3}
+              className="mt-2 w-full rounded-md border border-gray-300 px-3 py-2"
+              placeholder="Explain what the merchant needs to correct"
+            />
+          </label>
+        )}
+
         <div className="mt-6 flex items-center justify-end gap-3">
           <button onClick={onCancel} className="h-11 px-5 rounded-xl border text-gray-700">
             Cancel
           </button>
           <button
-            onClick={onConfirm}
-            className={`h-11 px-6 rounded-xl font-semibold text-white ${
+            onClick={() => onConfirm(needsReason ? reason.trim() : undefined)}
+            disabled={needsReason && !reason.trim()}
+            className={`h-11 px-6 rounded-xl font-semibold text-white disabled:opacity-40 ${
               c.ctaTone === "red" ? "bg-rose-500 hover:bg-rose-600" : "bg-[#233A78] hover:bg-[#1c2f5d]"
             }`}
           >

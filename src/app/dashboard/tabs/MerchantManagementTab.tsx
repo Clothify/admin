@@ -233,7 +233,7 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
     }
   };
 
-  const applyStatus = async () => {
+  const applyStatus = async (reason?: string) => {
     const ids = selected.length ? selected : current ? [current.id] : [];
     if (!ids.length) return;
     const next: MerchantStatus =
@@ -242,7 +242,7 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
       confirmKind === "activate" ? "verified" : "suspended";
 
     try {
-      await Promise.all(ids.map((id) => setMerchantStatus(id, next)));
+      await Promise.all(ids.map((id) => setMerchantStatus(id, next, reason)));
       afterConfirmCloseAll();
       setVersion((v) => v + 1);
     } catch (err: any) {
@@ -468,6 +468,7 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
         open={confirmOpen}
         kind={confirmKind}
         count={selected.length || 1}
+        requireRejectReason
         onCancel={() => setConfirmOpen(false)}
         onConfirm={applyStatus}
       />
