@@ -1,11 +1,14 @@
 "use client";
 import * as React from "react";
+import ModalBase from "./ModalBase";
 
 export default function PhotoLightbox({ open, src, onClose }: { open: boolean; src: string; onClose: () => void }) {
-  if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[90] bg-black/70 grid place-items-center" onClick={onClose}>
-      <img src={src} alt="" className="max-h-[90vh] max-w-[90vw] rounded-xl shadow-2xl" />
-    </div>
+    <ModalBase open={open} onClose={onClose} width={1100} z={200} ariaLabel="Document preview">
+      <div className="max-h-[calc(100dvh-2rem)] overflow-auto px-5 pb-5 pt-14">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="Enlarged document" className="mx-auto max-h-[calc(100dvh-7rem)] max-w-full object-contain" />
+      </div>
+    </ModalBase>
   );
 }

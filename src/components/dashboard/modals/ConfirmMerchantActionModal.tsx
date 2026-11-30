@@ -27,8 +27,8 @@ export default function ConfirmMerchantActionModal({
   }, [open, kind]);
   const needsReason = kind === "reject" && requireRejectReason;
   return (
-    <ModalBase open={open} onClose={() => { if (!busy) onCancel(); }} width={600} z={160}>
-      <div className="px-8 pt-6 pb-5">
+    <ModalBase open={open} onClose={() => { if (!busy) onCancel(); }} width={600} z={160} ariaLabel={c.title}>
+      <div className="px-6 pb-5 pt-6 sm:px-8">
         <h3 className="text-[20px] font-semibold text-gray-900">{c.title}</h3>
         {count > 1 && (
           <p className="mt-1 text-sm text-gray-500">
@@ -44,20 +44,23 @@ export default function ConfirmMerchantActionModal({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               rows={3}
-              className="mt-2 w-full rounded-md border border-gray-300 px-3 py-2"
+              required
+              disabled={busy}
+              className="mt-2 w-full rounded border border-slate-300 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59] disabled:bg-slate-50"
               placeholder="Explain what the merchant needs to correct"
             />
           </label>
         )}
 
         <div className="mt-6 flex items-center justify-end gap-3">
-          <button onClick={onCancel} disabled={busy} className="h-11 px-5 rounded-xl border text-gray-700 disabled:opacity-40">
+          <button onClick={onCancel} disabled={busy} className="h-11 rounded border border-slate-300 px-5 text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59] disabled:opacity-40">
             Cancel
           </button>
           <button
             onClick={() => onConfirm(needsReason ? reason.trim() : undefined)}
             disabled={busy || (needsReason && !reason.trim())}
-            className={`h-11 px-6 rounded-xl font-semibold text-white disabled:opacity-40 ${
+            aria-busy={busy}
+            className={`h-11 rounded px-6 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59] disabled:opacity-40 ${
               c.ctaTone === "red" ? "bg-rose-500 hover:bg-rose-600" : "bg-[#233A78] hover:bg-[#1c2f5d]"
             }`}
           >

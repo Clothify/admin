@@ -20,23 +20,23 @@ export default function ModalBase({
   hideClose?: boolean;
   ariaLabel?: string;
 }) {
-  const [mounted, setMounted] = React.useState(false);
-  const [el] = React.useState(() => document.createElement("div"));
+  const [el, setEl] = React.useState<HTMLDivElement | null>(null);
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const closeRef = React.useRef(onClose);
   React.useEffect(() => { closeRef.current = onClose; }, [onClose]);
 
   React.useEffect(() => {
-    setMounted(true);
-    el.setAttribute("data-portal", "modal");
-    document.body.appendChild(el);
+    const portal = document.createElement("div");
+    portal.setAttribute("data-portal", "modal");
+    document.body.appendChild(portal);
+    setEl(portal);
     return () => {
-      document.body.removeChild(el);
+      document.body.removeChild(portal);
     };
-  }, [el]);
+  }, []);
 
   React.useEffect(() => {
-    if (!open || !mounted) return;
+    if (!open || !el) return;
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     const focusable = () => Array.from(panel?.querySelectorAll<HTMLElement>(
@@ -45,6 +45,9 @@ export default function ModalBase({
     (focusable()[0] || panel)?.focus();
 
     const onKey = (event: KeyboardEvent) => {
+      // A confirmation dialog can open above this one. Only the dialog with
+      // keyboard focus should handle Escape and Tab.
+      if (!panel?.contains(document.activeElement)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         closeRef.current();
@@ -72,9 +75,9 @@ export default function ModalBase({
       document.removeEventListener("keydown", onKey);
       previous?.focus();
     };
-  }, [open, mounted]);
+  }, [open, el]);
 
-  if (!open || !mounted) return null;
+  if (!open || !el) return null;
 
   const backdrop = (
     <div
@@ -88,7 +91,7 @@ export default function ModalBase({
     <div
       className="fixed inset-0 flex items-center justify-center p-4"
       style={{ zIndex: z + 1 }}
-      aria-modal
+      aria-modal="true"
       role="dialog"
       aria-label={ariaLabel}
       ref={panelRef}
@@ -101,7 +104,7 @@ export default function ModalBase({
       >
         {!hideClose && (
           <button
-            className="absolute right-4 top-4 p-1 rounded hover:bg-gray-100"
+            className="absolute right-4 top-4 rounded p-1 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59]"
             onClick={onClose}
             aria-label="Close"
           >

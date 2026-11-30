@@ -9,7 +9,6 @@ import {
   Filter,
   MoreHorizontal,
   Search as SearchIcon,
-  ShieldCheck,
 } from "lucide-react";
 
 import Pagination from "@/components/dashboard/tables/Pagination";
@@ -23,7 +22,6 @@ import { useDirectoryState, useRememberDirectoryScroll, useRestoreDirectoryScrol
 import MerchantProfileUpdatesPanel from "@/components/dashboard/MerchantProfileUpdatesPanel";
 import MerchantDocumentsModal from "@/components/dashboard/modals/MerchantDocumentsModal";
 import ConfirmMerchantActionModal from "@/components/dashboard/modals/ConfirmMerchantActionModal";
-import { TableLoadingState } from "@/components/dashboard/ui/LoadingState";
 import { formatNigerianPhone } from "@/lib/api";
 import BankReviewsTab from "./BankReviewsTab";
 
@@ -46,35 +44,16 @@ const Tabs = ({
   onChange: (t: MerchantStatus) => void;
   counts: Record<MerchantStatus, number>;
 }) => {
-  const Tab = ({ k, label }: { k: MerchantStatus; label: string }) => {
-    const is = active === k;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(k)}
-        role="tab"
-        aria-selected={is}
-        className={`relative px-2 pb-2 text-sm ${
-          is ? "text-[#0B1E5B] font-medium" : "text-gray-500"
-        }`}
-      >
-        {label}{" "}
-        <span className={`${is ? "text-[#0B1E5B]" : "text-gray-400"}`}>
-          ({counts[k] ?? 0})
-        </span>
-        {is && (
-          <span className="absolute left-0 right-0 -bottom-[1px] mx-auto h-[2px] w-[92px] bg-[#0B1E5B] rounded-full" />
-        )}
-      </button>
-    );
-  };
-
   return (
-    <div className="flex items-center gap-6 overflow-x-auto pb-1" role="tablist" aria-label="Merchant status">
-      <Tab k="verified" label="Verified" />
-      <Tab k="pending" label="Pending" />
-      <Tab k="rejected" label="Rejected" />
-      <Tab k="suspended" label="Suspended" />
+    <div className="flex items-center gap-6 overflow-x-auto pb-1" role="group" aria-label="Filter merchants by status">
+      {(["verified", "pending", "rejected", "suspended"] as MerchantStatus[]).map((status) => {
+        const selected = active === status;
+        return <button key={status} type="button" onClick={() => onChange(status)} aria-pressed={selected}
+          className={`relative whitespace-nowrap px-2 pb-2 text-sm capitalize focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59] ${selected ? "font-medium text-[#0B1E5B]" : "text-slate-600 hover:text-slate-900"}`}>
+          {status} <span className="text-slate-600">({counts[status] ?? 0})</span>
+          {selected && <span aria-hidden="true" className="absolute inset-x-0 -bottom-px h-0.5 bg-[#0B1E5B]" />}
+        </button>;
+      })}
     </div>
   );
 };
@@ -287,11 +266,10 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
         <Tabs active={tab} onChange={(tab) => { setSelected([]); updateDirectory({ tab, page: 1 }); }} counts={counts} />
       </div>
 
-      {tab === "pending" && <div className="mb-4 flex flex-wrap items-start gap-3 rounded-2xl border border-[#D8E2F4] bg-[#EDF3FF] p-4 sm:p-5">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-[#071D59]"><ShieldCheck className="h-5 w-5" aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1"><h2 className="font-semibold text-[#071D59]">Merchant approvals</h2><p className="mt-1 text-sm text-[#475467]">Review the submitted business files, then approve or reject each merchant.</p></div>
-        <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#071D59]">{loading ? "Loading…" : `${counts.pending} pending`}</span>
-      </div>}
+      {tab === "pending" && <section aria-labelledby="merchant-approvals-title" className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
+        <div><h2 id="merchant-approvals-title" className="text-lg font-semibold text-slate-950">Merchant approvals</h2><p className="mt-1 text-sm text-slate-600">Open a merchant to review their business files.</p></div>
+        <p className="text-sm text-slate-700">{loading ? "Loading count…" : `${counts.pending} pending`}</p>
+      </section>}
 
       {/* Search row with filter + icon-only bulk actions */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -302,12 +280,13 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
             onChange={(e) => updateDirectory({ search: e.target.value, page: 1 })}
             placeholder="Search business name, email or phone"
             aria-label="Search merchants"
-            className="h-[46px] w-full rounded-md border border-gray-200 bg-white pl-9 pr-12 text-sm placeholder:text-gray-400 focus:ring-1 focus:ring-slate-400"
+            className="h-[46px] w-full rounded-md border border-gray-200 bg-white pl-9 pr-12 text-sm placeholder:text-gray-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59]"
           />
           <button
             ref={filterBtnRef}
             onClick={() => setFilterOpen((v) => !v)}
-            className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 rounded-md bg-white border border-gray-200 hover:bg-gray-50 grid place-items-center"
+            aria-expanded={filterOpen}
+            className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 rounded-md bg-white border border-gray-200 hover:bg-gray-50 grid place-items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59]"
             aria-label="Filter"
           >
             <Filter className="h-4 w-4 text-gray-500" />
@@ -324,21 +303,15 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
       </div>
 
       {/* Card with table */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="border-b border-gray-200 px-4 py-3">
-          {/* <div className="text-sm text-gray-500">
-            Showing {(safePage - 1) * perPage + 1} to{" "}
-            {Math.min(safePage * perPage, total)} of {total} entries
-          </div> */}
-        </div>
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
 
         {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm text-red-700"><span>{error}</span><button type="button" onClick={() => setVersion((value) => value + 1)} className="font-semibold text-[#071D59] underline">Retry</button></div>}
-        {loading && <TableLoadingState rows={6} columns={8} label="Loading merchants" />}
+        {loading && <div role="status" className="px-6 py-12 text-sm text-slate-700">Loading merchants…</div>}
 
         {/* Table */}
         {!loading && <div className="overflow-x-auto overscroll-x-contain" tabIndex={0} aria-label="Merchants table, horizontally scrollable">
           <table className="w-full min-w-[980px] table-fixed divide-y divide-gray-200">
-            <colgroup><col className="w-12"/><col className="w-[15%]"/><col className="w-[14%]"/><col className="w-[18%]"/><col className="w-[22%]"/><col className="w-[15%]"/><col className="w-[10%]"/><col className={tab === "pending" || tab === "rejected" ? "w-40" : "w-24"}/></colgroup>
+            <colgroup><col className="w-12"/><col className="w-[15%]"/><col className="w-[14%]"/><col className="w-[18%]"/><col className="w-[22%]"/><col className="w-[15%]"/><col className="w-[10%]"/><col className={tab === "pending" || tab === "rejected" ? "w-48" : "w-24"}/></colgroup>
             <thead className="bg-gray-50">
               <tr>
                 <th className="sticky left-0 z-20 bg-gray-50 px-3 py-2.5">
@@ -360,11 +333,12 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
                   "Business Address",
                   "Last Login Date",
                   "Service",
-                  "",
+                  "Actions",
                 ].map((h) => (
                   <th
                     key={h}
-                    className={`px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500 ${h === "" ? "sticky right-0 z-20 bg-gray-50" : ""}`}
+                    scope="col"
+                    className={`px-3 py-2.5 text-left text-xs font-semibold text-slate-700 ${h === "Actions" ? "sticky right-0 z-20 bg-gray-50" : ""}`}
                   >
                     {h}
                   </th>
@@ -410,13 +384,13 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
 
                   <td className="sticky right-0 z-10 bg-white px-3 py-3 text-sm group-hover/row:bg-gray-50" data-stop>
                     <div className="flex items-center justify-end gap-1">
-                    {(tab === "pending" || tab === "rejected") && <button type="button" onClick={() => void openDocuments(m)} aria-label={`${canReview ? "Review" : "View files for"} ${m.businessName}`} className="min-h-9 rounded-lg bg-[#071D59] px-3 text-xs font-semibold text-white hover:bg-[#102C7A]">{canReview ? "Review" : "View files"}</button>}
+                    {(tab === "pending" || tab === "rejected") && <button type="button" onClick={() => void openDocuments(m)} aria-label={`${canReview ? "Review files for" : "View files for"} ${m.businessName}`} className="min-h-9 rounded border border-slate-300 px-3 text-xs font-semibold text-[#071D59] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59]">{canReview ? "Review files" : "View files"}</button>}
                     <AccountProfileLink directory="merchants" id={m.id} name={m.businessName} />
                     <button
                       type="button"
-                      className="grid h-9 w-9 place-items-center rounded-md border border-gray-200 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-slate-400"
+                      className="grid h-9 w-9 place-items-center rounded-md border border-gray-200 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59]"
                       onClick={(e) => openRowMenu(m, e.currentTarget)}
-                      aria-label="Row actions"
+                      aria-label={`More actions for ${m.businessName}`}
                     >
                       <MoreHorizontal className="h-4 w-4 text-gray-600" />
                     </button>
