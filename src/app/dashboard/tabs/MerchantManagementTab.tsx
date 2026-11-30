@@ -386,14 +386,14 @@ function MerchantDirectory({ permissions }: { permissions: string[] }) {
                     <div className="flex items-center justify-end gap-1">
                     {(tab === "pending" || tab === "rejected") && <button type="button" onClick={() => void openDocuments(m)} aria-label={`${canReview ? "Review files for" : "View files for"} ${m.businessName}`} className="min-h-9 rounded border border-slate-300 px-3 text-xs font-semibold text-[#071D59] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59]">{canReview ? "Review files" : "View files"}</button>}
                     <AccountProfileLink directory="merchants" id={m.id} name={m.businessName} />
-                    <button
+                    {tab !== "pending" && tab !== "rejected" && <button
                       type="button"
                       className="grid h-9 w-9 place-items-center rounded-md border border-gray-200 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#071D59]"
                       onClick={(e) => openRowMenu(m, e.currentTarget)}
                       aria-label={`More actions for ${m.businessName}`}
                     >
                       <MoreHorizontal className="h-4 w-4 text-gray-600" />
-                    </button>
+                    </button>}
                     </div>
                   </td>
                 </tr>
