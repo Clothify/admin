@@ -42,6 +42,8 @@ const HeaderTabs = ({ active, onChange }: { active: PriceTab; onChange: (t: Pric
 
 const stripPercent = (v: string) => Number(String(v).replace(/[^\d.]/g, "")) || 0;
 
+const MAX_SPEED_FEE_PERCENTAGE = 1000;
+
 const UsersTab = () => {
   const [fees, setFees] = React.useState<SpeedFee[]>([
     { deliveryType: "SUPER_EXPRESS", percentage: 0, maxDurationMinutes: 360, isActive: true },
@@ -60,6 +62,10 @@ const UsersTab = () => {
     setFees((current) => current.map((fee) => fee.deliveryType === deliveryType ? { ...fee, ...patch } : fee));
 
   const save = async () => {
+    if (fees.some(({ percentage }) => !Number.isFinite(percentage) || percentage < 0 || percentage > MAX_SPEED_FEE_PERCENTAGE)) {
+      setMessage(`Speed fee percentages must be between 0% and ${MAX_SPEED_FEE_PERCENTAGE}%.`);
+      return;
+    }
     setSaving(true); setMessage(null);
     try {
       await Promise.all(fees.map((fee) => apiFetch(`/admin/config/delivery-speed-fees/${fee.deliveryType}`, {
@@ -87,7 +93,7 @@ const UsersTab = () => {
       return <div key={fee.deliveryType} className="rounded-lg border border-gray-200 p-5">
         <div className="flex items-start justify-between gap-4"><div><div className="font-semibold text-gray-900">{fee.deliveryType === "SUPER_EXPRESS" ? "Super Express" : "Express"}</div><div className="mt-1 text-xs leading-5 text-gray-500">{fee.deliveryType === "SUPER_EXPRESS" ? "Default promise: clothes ready within 6 hours after successful payment." : "Default promise: clothes ready within 48 hours (2 days) after successful payment."} This can be changed below and does not include rider travel time.</div></div><Toggle checked={fee.isActive} onChange={(isActive) => updateFee(fee.deliveryType, { isActive })} /></div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="text-xs text-gray-600">Speed fee percentage<input type="number" min="0" max="100" step="0.1" value={fee.percentage} onChange={(e) => updateFee(fee.deliveryType, { percentage: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-md border border-gray-300 px-3 text-sm" /></label>
+          <label className="text-xs text-gray-600">Speed fee percentage<input type="number" min="0" max={MAX_SPEED_FEE_PERCENTAGE} step="0.1" value={fee.percentage} onChange={(e) => updateFee(fee.deliveryType, { percentage: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-md border border-gray-300 px-3 text-sm" /><span className="mt-1 block leading-5 text-gray-500">0–{MAX_SPEED_FEE_PERCENTAGE}%. A 150% surcharge adds 1.5 times the service subtotal.</span></label>
           <label className="text-xs text-gray-600">Maximum time to mark clothes ready (hours)<input type="number" min="0.0167" step="0.5" value={hours} onChange={(e) => updateFee(fee.deliveryType, { maxDurationMinutes: Math.max(1, Math.round(Number(e.target.value) * 60)) })} className="mt-1 h-11 w-full rounded-md border border-gray-300 px-3 text-sm" /><span className="mt-1 block leading-5 text-gray-500">Current promise: the merchant must mark the clothes ready within {durationText} after successful payment.</span></label>
         </div>
         <div className="mt-3 rounded-md bg-gray-50 px-3 py-2 text-xs leading-5 text-gray-600">Example: on a {money(10000)} service subtotal, the customer pays {money(exampleFee)} for {fee.deliveryType === "SUPER_EXPRESS" ? "Super Express" : "Express"}. Logistics is added separately. If the merchant misses the {durationText} processing promise, this speed fee is returned to the customer&apos;s wallet.</div>
